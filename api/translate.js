@@ -1,3 +1,46 @@
+if (process.env.NODE_ENV !== "production") {
+  (async () => {
+    const dotenv = await import("dotenv");
+    dotenv.config();
+  })();
+}
+
 export default async function handler(req, res) {
-    return res.status(200).json({ message: "Hello World" })
+  if (req.method !== "POST") {
+    return res.status(405).json({ message: "Method Not Allowed" });
+  }
+
+  const { text, target } = req.body;
+
+  if (!text || !target) {
+    return res.status(400).json({ message: "Missing text or language" });
+  }
+
+  const apiKey = process.env.GOOGLE_TRANSLATE_API_KEY;
+  const apiUrl = `https://translation.googleapis.com/language/translate/v2?key=${apiKey}`;
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        q: text,
+        target,
+        format: "text",
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      return res.status(response.status).json({ error: errorText });
+    }
+
+    const data = await response.json();
+    return res.status(200).json(data);
+  } catch (error) {
+    console.error('Error in API call: ', error);
+    return res.status(500).json({ error: 'Internal server error' })
+  }
 }
