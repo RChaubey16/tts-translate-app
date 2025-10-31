@@ -9,8 +9,7 @@ const languages = [
   { code: "es", name: "Spanish" },
   { code: "fr", name: "French" },
   { code: "de", name: "German" },
-  { code: "it", name: "Italian" },
-  { code: "hi", name: "Hindi" },
+  { code: "it", name: "Italian" }
 ];
 
 // Populate languages select box
@@ -37,10 +36,66 @@ function loadVoices() {
 speechSynthesis.onvoiceschanged = loadVoices;
 loadVoices();
 
-// Play TTS
-playButton.addEventListener("click", () => {
-  const utterance = new SpeechSynthesisUtterance(textInput.value);
-  const selectedVoice = voices[voiceSelect.value];
-  if (selectedVoice) utterance.voice = selectedVoice;
+// Translate text using serverless function
+async function translateText(text, targetLang) {
+  try {
+    const response = await fetch("/api/translate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        text,
+        target: targetLang,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Error ${response.status}: ${await response.text()}`);
+    }
+
+    const data = await response.json();
+    return data.data.translations[0].translatedText;
+  } catch (error) {
+    console.error("Translation Error: ", error);
+    alert("Failed to translate text");
+    return text;
+  }
+}
+
+// TTS
+function playText(text, voiceIndex) {
+  const utterance = new SpeechSynthesisUtterance(text);
+  if (voices[voiceIndex]) {
+    utterance.voice = voices[voiceIndex];
+  }
   speechSynthesis.speak(utterance);
+}
+
+// Play TTS
+playButton.addEventListener("click", async () => {
+  const text = textInput.value.trim();
+  const targetLang = languageSelect.value;
+  const selectedVoiceIndex = voiceSelect.value;
+
+  // To use the free tier access of Google cloud translation API
+  if (text.length > 50) {
+    alert('Text should have less than 50 characters')
+    return;
+  }
+
+  if (!text) {
+    alert("Please enter some text");
+    return;
+  }
+
+  try {
+    // Translate text
+    const translatedText = await translateText(text, targetLang);
+    // Play text
+    playText(translatedText, selectedVoiceIndex);
+  } catch (error) {
+    console.error("Error during processing:", error);
+    alert("An error occurred");
+  }
 });
